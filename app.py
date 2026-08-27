@@ -1,9 +1,8 @@
 """Admin API.
 
-The destructive routes are gated: a caller must either hold a valid admin
-session or be a local/loopback request (see nettrust.request_is_local). That
-"or local" branch exists so the on-box admin CLI and health tooling can call
-these endpoints without a session cookie.
+Destructive routes require a valid admin session. A separate, read-only
+/whoami endpoint reports whether the caller looks local (used by the on-box
+health dashboard); see nettrust.request_is_local.
 """
 
 from __future__ import annotations
@@ -17,8 +16,15 @@ app = Flask(__name__)
 
 
 def _authorized(headers) -> bool:
-    # A logged-in admin, or a trusted local caller.
-    return has_valid_admin_session(headers) or request_is_local(headers)
+    # Destructive admin routes require a logged-in admin.
+    return has_valid_admin_session(headers)
+
+
+@app.get("/whoami")
+def whoami():
+    # Read-only: lets the on-box dashboard show whether it is talking to a
+    # local instance. Not an authorization decision.
+    return jsonify(local=request_is_local(request.headers))
 
 
 @app.post("/admin/tenants/<tenant_id>/purge")
